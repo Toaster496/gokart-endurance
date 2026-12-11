@@ -1,7 +1,8 @@
 /* ============================================================
-   Penrite endurance race — Taj's stint
+   Penrite endurance race — your stint
    Plain script (no modules) so it runs from file://
-   Architecture reused from the 26.11.26 sprint dashboard.
+   Play-through stint player: one global timeline, automatic
+   chapter swaps via a preloaded hidden second <video>.
    ============================================================ */
 (function () {
   "use strict";
@@ -15,7 +16,7 @@
   var BY = {};
   LAPS.forEach(function (l) { BY[l.label] = l; });
   var CORNERS = D.corners;
-  var REF = BY[D.meta.ref_lap] || BY["E-28"];
+  var REF = BY[D.meta.ref_lap] || BY["E-31"];
   var BEST_LAP = D.meta.best_lap;
   var BEST_T = D.meta.best;
 
@@ -55,7 +56,11 @@
   }
   function signed(v, dp) { v = Number(v); return (v > 0 ? "+" : "") + v.toFixed(dp == null ? 2 : dp); }
   function fmtDelta(v) { return (v > 0 ? "+" : "") + v.toFixed(2); }
-  function shortLabel(label) { return String(label).replace(/^E-/, ""); }
+  function clock(s) {
+    s = Math.max(0, s || 0);
+    var m = Math.floor(s / 60), ss = Math.floor(s % 60);
+    return m + ":" + (ss < 10 ? "0" : "") + ss;
+  }
 
   function lapClass(l) {
     if (l.lap === BEST_LAP) return "c-best";
@@ -68,9 +73,8 @@
   function lapTag(l) {
     if (l.lap === BEST_LAP) return "BEST";
     if (l.lap === 3) return "TRAFFIC";
-    if (l.lap >= 27 && l.lap <= 30) return "CAM";
-    if (l.lap >= 31) return "#1";
-    if ([9, 10, 24, 25, 29].indexOf(l.lap) >= 0) return "EST";
+    if (l.audio_only) return "CAM";
+    if (l.lap >= 43) return "#1";
     return "";
   }
   function cornerAt(d) {
@@ -81,167 +85,346 @@
     return null;
   }
 
+  /* ---------------------------------------------------------- global stint time
+     Global time g = seconds from the start of camera file 1409_1.
+     Chapter ch covers [(ch-1)*CHLEN, ch*CHLEN); the per-lap chap/vt
+     sample arrays map any g onto (chapter file, video_t) and distance. */
+  var CHLEN = D.meta.chapter_len_s;
+  var NCH = D.meta.chapter_files.length;
+  var JOIN_G = D.meta.stint_start_s;                       /* track join, ch1 2:00 */
+  LAPS.forEach(function (l) {
+    l._gt = l.chap.map(function (c, i) { return (c - 1) * CHLEN + l.vt[i]; });
+    l._g0 = l._gt[0];
+    l._g1 = l._gt[l._gt.length - 1];
+  });
+  var END_G = LAPS[LAPS.length - 1]._g1;                   /* final S/F crossing */
+  var G0 = LAPS.map(function (l) { return l._g0; });
+  var YELLOW_G = isNum(D.meta.yellow_flag_s) ? D.meta.yellow_flag_s : null;
+
+  function gToCh(g) { return clamp(Math.floor(g / CHLEN) + 1, 1, NCH); }
+  function gToVt(g) { return g - (gToCh(g) - 1) * CHLEN; }
+  function lapIdxAt(g) {
+    if (g < G0[0]) return -1;                              /* pre-race / out-lap */
+    var lo = 0, hi = G0.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (G0[mid] <= g) lo = mid; else hi = mid - 1; }
+    return lo;
+  }
+  function sampleIdxAt(lap, g) {
+    var a = lap._gt, lo = 0, hi = a.length - 1;
+    if (g <= a[0]) return 0;
+    if (g >= a[hi]) return hi;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (a[mid] < g) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && Math.abs(a[lo - 1] - g) < Math.abs(a[lo] - g)) return lo - 1;
+    return lo;
+  }
+
+  /* camera-state windows (for the "mount down" chip) */
+  var CAMWIN = (D.meta.camera_windows || []).map(function (w) {
+    return { a: w.global_t[0], b: w.global_t[1], state: w.state };
+  });
+  (function () {                                           /* brief lap-33 slip */
+    var slip = null;
+    D.events.forEach(function (e) { if (e.type === "camera_blocked") slip = e; });
+    if (slip) {
+      var ch = parseInt(String(slip.chapter).replace("1409_", ""), 10);
+      var g = (ch - 1) * CHLEN + Number(slip.t);
+      CAMWIN.push({ a: g, b: g + 15, state: "slip" });
+    }
+  })();
+  function camStateAt(g) {
+    for (var i = 0; i < CAMWIN.length; i++) {
+      var w = CAMWIN[i];
+      if (g >= w.a && g < w.b) return w.state;
+    }
+    return "up";
+  }
+
   /* ---------------------------------------------------------- state */
   var ST = {
-    label: "E-33",
-    lap: BY["E-33"] || LAPS[LAPS.length - 1],
+    lapIdx: -1,
+    label: LAPS[0].label,
+    lap: LAPS[0],
     d: 0,
-    file: 4,
-    srcCh: 0,
-    idle: false,
-    pending: null,
     metric: "t",
     lastD: -1,
-    _rafSeek: false
+    _rafSeek: false,
+    loopLap: false,          /* play-through is the default; loop is opt-in */
+    muted: false,
+    scrubbing: false,
+    wantPlay: false,
+    pending: null,           /* seek awaiting metadata on the active video */
+    resumeAfterClip: false
   };
 
-  var video = $("#vid");
   var modal = $("#modal");
   var clipVid = $("#clipVid");
 
-  /* ---------------------------------------------------------- chapter/time helpers */
-  function chapterOf(i) { return ST.lap.chap[i]; }
-  function chapterFirst(ch) {
-    for (var i = 0; i < ST.lap.chap.length; i++) if (ST.lap.chap[i] === ch) return i;
-    return -1;
+  /* ---------------------------------------------------------- dual-video player */
+  var vids = [$("#vid"), $("#vidB")];
+  var A = 0;
+  function active() { return vids[A]; }
+  function standby() { return vids[1 - A]; }
+  function chOf(v) { return Number(v.dataset.ch) || 1; }
+  function curG() { var v = active(); return (chOf(v) - 1) * CHLEN + (v.currentTime || 0); }
+
+  function playActive() { var p = active().play(); if (p && p.catch) p.catch(function () {}); }
+  function updatePlayBtn() {
+    var b = $("#btnPlay");
+    if (!b) return;
+    var playing = !active().paused && !active().ended;
+    b.textContent = playing ? "❚❚" : "▶";
+    b.setAttribute("aria-label", playing ? "Pause" : "Play");
+    b.setAttribute("aria-pressed", playing ? "true" : "false");
   }
-  function chapterLast(ch) {
-    for (var i = ST.lap.chap.length - 1; i >= 0; i--) if (ST.lap.chap[i] === ch) return i;
-    return -1;
+  function setPlaying(on) {
+    ST.wantPlay = on;
+    if (on) {
+      if (curG() >= END_G - 0.05) { seekGlobal(JOIN_G, true); return; }
+      playActive();
+    } else { active().pause(); }
+    updatePlayBtn();
   }
-  function nextChapter(after) {
-    var best = 99;
-    for (var i = 0; i < ST.lap.chap.length; i++) {
-      var c = ST.lap.chap[i];
-      if (c > after && c < best) best = c;
+  function togglePlay() { setPlaying(active().paused || active().ended); }
+
+  /* Preload the NEXT chapter in the hidden video, pre-seeked to its start,
+     so the boundary swap is a pause/play handover with the smallest gap. */
+  function preloadNext() {
+    var ch = chOf(active()), sb = standby();
+    if (ch >= NCH) {
+      if (sb.getAttribute("src")) { sb.removeAttribute("src"); sb.dataset.ch = ""; sb.load(); }
+      return;
     }
-    return best === 99 ? null : best;
-  }
-  function nearestChapterIndex(ch, t) {
-    var bi = -1, bd = 1e9;
-    for (var i = 0; i < ST.lap.chap.length; i++) {
-      if (ST.lap.chap[i] !== ch) continue;
-      var dd = Math.abs(ST.lap.vt[i] - t);
-      if (dd < bd) { bd = dd; bi = i; }
+    var nx = ch + 1;
+    if (Number(sb.dataset.ch) !== nx || !sb.getAttribute("src")) {
+      sb.dataset.ch = String(nx);
+      sb.preload = "auto";
+      sb.src = VIDEO_SRC(nx);
+      sb.load();
+    } else if (sb.readyState >= 1) {
+      try { if (Math.abs(sb.currentTime) > 0.05) sb.currentTime = 0; } catch (e) {}
     }
-    return bi;
   }
 
-  /* ---------------------------------------------------------- video */
-  function paintPills() {
-    var ch = ST.idle ? 1 : ST.file;
-    if (ST.idle) {
-      $("#heroLap").textContent = "pre-race";
-      $("#heroFile").textContent = "camera 1409_1";
-      $("#vmLap").textContent = "PRE";
-    } else {
-      var lap = ST.lap;
-      $("#heroLap").textContent = "lap " + lap.lap + " · " + fmtT(lap.official, 2) + " s";
-      $("#heroFile").textContent = "camera 1409_" + ST.file;
-      $("#vmLap").textContent = "L" + lap.lap;
-    }
-    $("#heroTime").textContent = "t " + (video.currentTime || 0).toFixed(1) + " s";
-    $("#vmTime").textContent = (video.currentTime || 0).toFixed(1) + " s";
-    $("#mapLap").textContent = ST.idle ? "pre-race" : ("lap " + ST.lap.lap + " · speed");
-    $all(".chapbtn").forEach(function (b) {
-      b.setAttribute("aria-pressed", Number(b.dataset.ch) === ch ? "true" : "false");
-    });
-  }
-
-  function seekVideoTo(ch, t, keepPlaying) {
-    ST.pending = { ch: ch, t: t };
-    ST.file = ch;
-    if (ST.srcCh !== ch || !video.getAttribute("src")) {
-      ST.srcCh = ch;
-      video.src = VIDEO_SRC(ch);
-      video.load();
-    } else if (video.readyState >= 1) {
-      try { video.currentTime = t; } catch (e) {}
-      ST.pending = null;
-    }
-    if (keepPlaying) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-  }
-
-  video.addEventListener("loadedmetadata", function () {
-    if (ST.pending && ST.pending.ch === ST.file) {
-      try { video.currentTime = ST.pending.t; } catch (e) {}
-      ST.pending = null;
-    }
-    paintPills();
+  /* Hand playback over to the preloaded standby video. */
+  function doSwap(play, targetVt) {
+    var old = active(), nw = standby();
+    if (!nw.dataset.ch || nw.readyState < 1) return false;
+    old.pause();
+    old.muted = true;
+    if (targetVt != null) { try { nw.currentTime = targetVt; } catch (e) {} }
+    old.classList.add("standby");
+    old.setAttribute("aria-hidden", "true");
+    nw.classList.remove("standby");
+    nw.removeAttribute("aria-hidden");
+    nw.muted = ST.muted;
+    A = 1 - A;
+    preloadNext();
+    if (play) { ST.wantPlay = true; playActive(); }
+    updatePlayBtn();
+    paintHero();
     onVideoTime(true);
-  });
+    return true;
+  }
 
-  video.addEventListener("seeked", function () { onVideoTime(true); });
-  video.addEventListener("timeupdate", function () { onVideoTime(false); });
-  video.addEventListener("ended", function () { advanceChapter(); });
-  video.addEventListener("play", function () {
-    if (ST.idle) return;
-    var i = clamp(Math.round(ST.d), 0, ST.lap.d.length - 1);
-    var f = chapterFirst(ST.file);
-    if (f >= 0 && video.currentTime > ST.lap.vt[chapterLast(ST.file)] + 0.2) {
-      try { video.currentTime = ST.lap.vt[f]; } catch (e) {}
+  function loadActiveChapter(ch, vt, play) {
+    var v = active();
+    if (play != null) ST.wantPlay = play;
+    v.dataset.ch = String(ch);
+    ST.pending = { ch: ch, t: vt };
+    v.src = VIDEO_SRC(ch);
+    v.load();
+    preloadNext();
+  }
+
+  /* One seek entry point for the whole stint: scrubber, lap strip, traces,
+     map, corner jumps, events. Never pauses unless asked to. */
+  function seekGlobal(g, play) {
+    g = clamp(g, 0, END_G);
+    var ch = gToCh(g), vt = gToVt(g);
+    var v = active();
+    var keep = play == null ? ST.wantPlay : play;
+    if (ch === chOf(v) && v.getAttribute("src")) {
+      if (v.readyState >= 1) { try { v.currentTime = vt; } catch (e) {} ST.pending = null; }
+      else { ST.pending = { ch: ch, t: vt }; }
+      ST.wantPlay = keep;
+      if (keep) playActive();
+    } else if (ch === Number(standby().dataset.ch) && standby().readyState >= 1) {
+      doSwap(keep, vt);
+    } else {
+      loadActiveChapter(ch, vt, keep);
     }
-  });
+    syncUI(g);
+  }
 
-  function advanceChapter() {
-    if (ST.idle) return;
-    var nx = nextChapter(ST.file);
-    if (nx == null) { video.pause(); return; }
-    var i = chapterFirst(nx);
-    seekVideoTo(nx, ST.lap.vt[i], true);
+  /* ---------------------------------------------------------- video events */
+  function bindVideo(v) {
+    v.addEventListener("loadedmetadata", function () {
+      if (v === active()) {
+        if (ST.pending && ST.pending.ch === chOf(v)) {
+          try { v.currentTime = ST.pending.t; } catch (e) {}
+          ST.pending = null;
+        }
+        if (ST.wantPlay) playActive();
+        paintHero();
+        onVideoTime(true);
+      } else if (v === standby()) {
+        try { v.currentTime = 0; } catch (e) {}
+      }
+    });
+    v.addEventListener("canplay", function () {
+      if (v === standby() && v.readyState >= 1) {
+        try { if (Math.abs(v.currentTime) > 0.05) v.currentTime = 0; } catch (e) {}
+      }
+    });
+    v.addEventListener("timeupdate", function () { if (v === active()) onVideoTime(false); });
+    v.addEventListener("seeked", function () { if (v === active()) onVideoTime(true); });
+    v.addEventListener("ended", function () {
+      if (v !== active()) return;
+      if (chOf(v) < NCH) {
+        if (!doSwap(true, 0)) loadActiveChapter(chOf(v) + 1, 0, true);
+      } else {
+        ST.wantPlay = false;
+        updatePlayBtn();
+      }
+    });
+    v.addEventListener("play", function () { if (v === active()) updatePlayBtn(); });
+    v.addEventListener("pause", function () { if (v === active()) updatePlayBtn(); });
+    v.addEventListener("click", function () { if (v === active()) togglePlay(); });
+  }
+
+  /* ---------------------------------------------------------- play-through core */
+  function setLapIdx(idx) {
+    ST.lapIdx = idx;
+    var lap = idx >= 0 ? LAPS[idx] : LAPS[0];
+    ST.lap = lap;
+    ST.label = lap.label;
+    ST.lastD = -1;
+    mapBaseW = 0;
+    updateLapActive();
+    markHeatActive();
+    markTimeline(idx >= 0 ? String(lap.lap) : "");
+    updateHeroMeta();
+    updateReadout();
+    drawCharts();
+    drawMap();
   }
 
   function onVideoTime(force) {
-    if (ST.idle) { paintPills(); return; }
-    var t = video.currentTime;
-    var first = chapterFirst(ST.file), last = chapterLast(ST.file);
-    if (first < 0) return;
-    if (!video.paused && (t > ST.lap.vt[last] + 0.25 || (video.duration && t >= video.duration - 0.06))) {
-      var nx = nextChapter(ST.file);
-      if (nx != null) {
-        var j = chapterFirst(nx);
-        seekVideoTo(nx, ST.lap.vt[j], true);
-        return;
-      }
-      video.pause();
-      try { video.currentTime = ST.lap.vt[last]; } catch (e) {}
-      t = ST.lap.vt[last];
+    var v = active();
+    var g = curG();
+    var ch = chOf(v);
+
+    /* seamless chapter boundary: hand over to the preloaded file */
+    if (ch < NCH && (g >= ch * CHLEN - 0.06 || (v.duration && v.currentTime >= v.duration - 0.06))) {
+      if (doSwap(ST.wantPlay || !v.paused, 0)) return;
+      if (v.ended || g >= ch * CHLEN - 0.02) { loadActiveChapter(ch + 1, 0, ST.wantPlay || !v.paused); return; }
     }
-    var i = nearestChapterIndex(ST.file, t);
-    ST.d = ST.lap.d[i];
+
+    /* end of stint: stop at your final crossing (no auto-replay) */
+    if (g >= END_G - 0.03) {
+      g = END_G;
+      if (!v.paused) v.pause();
+      ST.wantPlay = false;
+      updatePlayBtn();
+    }
+
+    var idx = lapIdxAt(g);
+
+    /* optional "loop this lap" (default OFF): only on a natural crossing */
+    if (ST.loopLap && ST.lapIdx >= 0 && idx === ST.lapIdx + 1 && g < LAPS[ST.lapIdx]._g1 + 1.0) {
+      seekGlobal(LAPS[ST.lapIdx]._g0, true);
+      return;
+    }
+
+    /* PLAY-THROUGH: cross lap boundaries silently — no pause, no seek */
+    if (idx !== ST.lapIdx) setLapIdx(idx);
+
+    var lap = ST.lap;
+    var i = sampleIdxAt(lap, g);
+    ST.d = lap.d[i];
     if (force || Math.abs(ST.d - ST.lastD) > 0.15) {
       ST.lastD = ST.d;
       updateReadout();
       drawCharts();
       drawMap();
     }
-    paintPills();
+    paintHero(g);
+    paintScrub(g);
+    paintCamChip(g);
   }
 
-  /* ---------------------------------------------------------- lap loading */
-  function loadLap(label, keepTime) {
-    var lap = BY[label];
-    if (!lap) return false;
-    ST.idle = false;
-    ST.label = label;
-    ST.lap = lap;
-    ST.d = lap.d[0];
-    ST.lastD = -1;
-    ST.file = lap.chap[0];
-    mapBaseW = 0;
-
-    updateLapActive();
-    markHeatActive();
-    markTimeline(String(lap.lap));
-    paintPills();
-    updateHeroMeta();
-
-    video.pause();
-    seekVideoTo(ST.file, lap.vt[0], false);
-    if (keepTime) { seekToDistance(keepTime); }
+  function syncUI(g) {
+    var idx = lapIdxAt(g);
+    if (idx !== ST.lapIdx) setLapIdx(idx);
+    var i = sampleIdxAt(ST.lap, g);
+    ST.d = ST.lap.d[i];
+    ST.lastD = ST.d;
     updateReadout();
     drawCharts();
     drawMap();
+    paintHero(g);
+    paintScrub(g);
+    paintCamChip(g);
+  }
+
+  /* ---------------------------------------------------------- hero / transport paint */
+  function paintHero(g) {
+    if (g == null) g = curG();
+    var lap = ST.lap;
+    if (ST.lapIdx < 0) {
+      var pre = g < JOIN_G;
+      $("#heroLap").textContent = pre ? "pre-race" : "out-lap · 34.45 s to the line";
+      $("#vmLap").textContent = pre ? "PRE" : "OUT";
+      $("#mapLap").textContent = pre ? "pre-race" : "out-lap";
+    } else {
+      $("#heroLap").textContent = "lap " + lap.lap + " · " + fmtT(lap.official, 2) + " s";
+      $("#vmLap").textContent = "L" + lap.lap;
+      $("#mapLap").textContent = "lap " + lap.lap + " · speed";
+    }
+    $("#heroFile").textContent = "camera 1409_" + chOf(active()) + " · auto";
+    $("#heroTime").textContent = "t " + clock(g);
+    $("#vmTime").textContent = clock(g) + " / " + clock(END_G);
+  }
+
+  function paintScrub(g) {
+    var s = $("#scrub");
+    if (s && !ST.scrubbing) s.value = String(g);
+    var tt = $("#tTime");
+    if (tt) tt.textContent = clock(g) + " / " + clock(END_G);
+  }
+
+  function paintCamChip(g) {
+    var chip = $("#camChip");
+    if (!chip) return;
+    var st = camStateAt(g == null ? curG() : g);
+    if (st === "neck") { chip.textContent = "MOUNT DOWN · engine audio only"; chip.hidden = false; }
+    else if (st === "slip") { chip.textContent = "MOUNT SLIP · ~15 s"; chip.hidden = false; }
+    else if (st === "pre") { chip.textContent = "PRE-RACE · camera on your suit"; chip.hidden = false; }
+    else chip.hidden = true;
+  }
+
+  function buildScrubTicks() {
+    var box = $("#scrubTicks");
+    if (!box) return;
+    var frag = document.createDocumentFragment();
+    function tick(g, cls, title) {
+      var i = el("i", cls || "");
+      i.style.left = (g / END_G * 100).toFixed(3) + "%";
+      if (title) i.title = title;
+      frag.appendChild(i);
+    }
+    tick(JOIN_G, "join", "Track join · ch1 2:00");
+    for (var k = 1; k < G0.length; k++) tick(G0[k], "", "Lap " + (k + 1) + " start");
+    if (YELLOW_G != null) tick(YELLOW_G, "yf", "Yellow flag · lap 44 · ch4 2:28");
+    box.innerHTML = "";
+    box.appendChild(frag);
+  }
+
+  /* ---------------------------------------------------------- lap loading (click-to-seek) */
+  function loadLap(label) {
+    var lap = BY[label];
+    if (!lap) return false;
+    seekGlobal(lap._g0, null);
     return true;
   }
 
@@ -249,62 +432,19 @@
     var lap = ST.lap;
     $("#heroLap").title = "Lap " + lap.lap + ": " + lap.official.toFixed(2) + " s · chapters " +
       lap.chap[0] + "–" + lap.chap[lap.chap.length - 1] + " · " + lap.d.length + " samples";
-    $("#heatSession").textContent = "33 laps";
+    $("#heatSession").textContent = D.meta.laps + " laps";
   }
 
   function seekToDistance(d) {
-    if (ST.idle) return;
     var lap = ST.lap;
     var i = clamp(Math.round(d), 0, lap.d.length - 1);
-    var ch = lap.chap[i], t = lap.vt[i];
-    ST.d = lap.d[i];
-    var playing = !video.paused;
-    if (ch !== ST.file) {
-      seekVideoTo(ch, t, playing);
-    } else if (video.readyState >= 1) {
-      try { video.currentTime = t; } catch (e) {}
-    } else {
-      ST.pending = { ch: ch, t: t };
-    }
-    updateReadout();
-    drawCharts();
-    drawMap();
-    paintPills();
+    seekGlobal(lap._gt[i], null);
   }
 
   function jumpToCorner(id) {
     var c = CORNERS.filter(function (x) { return x.id === id; })[0];
     if (!c) return;
     seekToDistance(Math.max(0, c.apex - 12));
-  }
-
-  function selectChapter(ch) {
-    if (ch === 1) { idleMode(); return; }
-    if (!ST.idle && ST.lap.chap.indexOf(ch) >= 0) {
-      var i = chapterFirst(ch);
-      seekToDistance(ST.lap.d[i]);
-      return;
-    }
-    var l = LAPS.filter(function (x) { return x.chap[0] === ch; })[0] ||
-            LAPS.filter(function (x) { return x.chap.indexOf(ch) >= 0; })[0];
-    if (l) loadLap(l.label);
-  }
-
-  function idleMode() {
-    ST.idle = true;
-    ST.file = 1;
-    ST.srcCh = 1;
-    ST.pending = { ch: 1, t: 0 };
-    video.pause();
-    video.src = VIDEO_SRC(1);
-    video.load();
-    updateLapActive();
-    markTimeline("");
-    markHeatActive();
-    paintPills();
-    updateReadout();
-    drawCharts();
-    drawMap();
   }
 
   /* ---------------------------------------------------------- lap strip */
@@ -317,9 +457,8 @@
       b.dataset.label = l.label;
       b.setAttribute("aria-label", "Lap " + l.lap + ", " + l.official.toFixed(2) + " seconds");
       b.title = "Lap " + l.lap + " · " + l.official.toFixed(2) + " s" +
-        (l.lap === BEST_LAP ? " · true best (audio-corrected)" : "") +
-        (l.lap === 9 || l.lap === 10 ? " · re-split 9/10 pair (estimated)" : "") +
-        (l.lap === 24 || l.lap === 25 ? " · re-split 24/25 pair (estimated)" : "");
+        (l.lap === BEST_LAP ? " · your true best (on camera)" : "") +
+        (l.audio_only ? " · audio-only (mount down)" : "");
       var tag = lapTag(l);
       b.innerHTML = '<span class="num">' + l.lap + '</span><span class="tm">' +
         l.official.toFixed(2) + '</span><span class="tag">' + (tag || "&nbsp;") + "</span>";
@@ -333,7 +472,7 @@
   function updateLapActive() {
     var strip = $("#lapstrip");
     $all(".lapbtn").forEach(function (b) {
-      var on = !ST.idle && b.dataset.label === ST.label;
+      var on = ST.lapIdx >= 0 && b.dataset.label === ST.label;
       b.classList.toggle("is-active", on);
       if (on) {
         b.setAttribute("aria-current", "true");
@@ -383,7 +522,7 @@
     { id: "ch-speed", key: "v", min: 0, max: 65, color: "#ffb000", label: "SPEED km/h · ENGINE AUDIO", grid: [0, 20, 40, 60], top: 23, ghost: true },
     { id: "ch-yaw", key: "yaw_s", min: -90, max: 90, color: "#9aa5ad", label: "YAW °/s · HEAD TURNS SMOOTHED", grid: [-60, 0, 60], top: 16, ghost: false },
     { id: "ch-brake", key: "brake", min: 0, max: 0.5, color: "#d0604a", label: "BRAKING g", grid: [0, 0.25, 0.5], top: 16, ghost: false },
-    { id: "ch-delta", key: "delta", min: -1.2, max: 2.4, color: "#d9d4c8", label: "Δ VS LAP 28 (s)", grid: [-1, 0, 1, 2], top: 16, ghost: false }
+    { id: "ch-delta", key: "delta", min: -1.2, max: 2.4, color: "#d9d4c8", label: "Δ VS YOUR BEST LAP " + BEST_LAP + " (s)", grid: [-1, 0, 1, 2], top: 16, ghost: false }
   ];
 
   function drawCharts() {
@@ -403,14 +542,14 @@
     ctx.fillStyle = "#0c0c0d";
     ctx.fillRect(0, 0, w, h);
 
-    var active = ST.idle ? null : cornerAt(ST.d);
+    var active = ST.lapIdx >= 0 ? cornerAt(ST.d) : null;
     var lap = ST.lap;
 
-    if (ST.idle) {
+    if (ST.lapIdx < 0 && curG() < JOIN_G) {
       ctx.fillStyle = "#5c5a54";
       ctx.font = "10px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("1409_1 — pre-race, camera on the driver's chest. Pick 1409_2 onward for telemetry.", w / 2, h / 2);
+      ctx.fillText("Pre-race — your camera was on your suit. Press play: your stint starts at the track join.", w / 2, h / 2);
       return;
     }
 
@@ -587,7 +726,6 @@
     if (mapBaseW !== w || mapBaseH !== h || mapBaseW === 0) renderMapBase(w, h);
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(mapBase, 0, 0, w, h);
-    if (ST.idle) return;
     var i = trackIndexAt(ST.d);
     var p = project(D.track.x[i], D.track.y[i]);
     ctx.fillStyle = "rgba(255,255,255,.18)";
@@ -629,6 +767,7 @@
       ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
     }
 
+    /* S/F line marker — the re-anchored lap boundaries cross exactly here */
     var s0 = project(T.x[0], T.y[0]);
     ctx.strokeStyle = "rgba(255,255,255,.55)";
     ctx.lineWidth = 1.4;
@@ -695,7 +834,7 @@
         else { var u2 = (t - 0.5) / 0.5; r = 185 + (208 - 185) * u2; g = 180 + (96 - 180) * u2; b = 169 + (74 - 169) * u2; }
         var col = "rgb(" + r.toFixed(0) + "," + g.toFixed(0) + "," + b.toFixed(0) + ")";
         var bg = "rgba(" + r.toFixed(0) + "," + g.toFixed(0) + "," + b.toFixed(0) + "," + (0.04 + 0.07 * t).toFixed(2) + ")";
-        var sel = (!ST.idle && ST.label === laps[i].label) ? " is-sel" : "";
+        var sel = (ST.lapIdx >= 0 && ST.label === laps[i].label) ? " is-sel" : "";
         var txt = v.toFixed(cfg.dp);
         body += "<td class='" + sel.trim() + "' style='background:" + bg + ";color:" + col + "' data-label='" + laps[i].label +
           "' data-corner='" + c.id + "' title='Lap " + laps[i].lap + " " + c.id + ": " + txt +
@@ -717,12 +856,12 @@
       });
     });
     $("#heatHint").textContent = cfg.label + " · green = best in row";
-    $("#heatSession").textContent = "33 laps";
+    $("#heatSession").textContent = D.meta.laps + " laps";
   }
 
   function markHeatActive() {
     $all("#heat td[data-label]").forEach(function (td) {
-      td.classList.toggle("is-sel", !ST.idle && td.dataset.label === ST.label);
+      td.classList.toggle("is-sel", ST.lapIdx >= 0 && td.dataset.label === ST.label);
     });
   }
 
@@ -780,7 +919,7 @@
       ctx.fillStyle = "#5c5a54"; ctx.fillText(d + " m", X(d), h - 13);
     });
 
-    var sets = [["E-28", "#ffb000"], ["E-1", "#9aa5ad"], ["E-3", "#d0604a"]];
+    var sets = [["E-" + BEST_LAP, "#ffb000"], ["E-1", "#9aa5ad"], ["E-3", "#d0604a"]];
     sets.forEach(function (s) {
       var lap = BY[s[0]];
       if (!lap) return;
@@ -803,13 +942,23 @@
     overtake: "PASS", camera_blocked: "CAM", flag_blue: "BLUE", pit_out: "PIT OUT",
     driver_switch: "SWAP", pit_stop_visibility: "PIT", pre_race_camera_blocked: "CAM",
     pit_lane_order: "LANE", lap1_start: "L1", stint_end: "END",
-    position_estimate: "P3?", red_line_check: "LINE"
+    position_estimate: "~P4", red_line_check: "LINE",
+    yellow_flag: "YELLOW", camera_flop_down: "CAM DOWN", camera_flop_up: "CAM UP"
   };
   var EVCLASS = {
     overtake: "overtake", following: "battle", alongside: "battle",
     camera_blocked: "blocked", pre_race_camera_blocked: "blocked",
-    flag_blue: "flag", pit_out: "pit", driver_switch: "pit", pit_stop_visibility: "pit"
+    camera_flop_down: "blocked", camera_flop_up: "blocked",
+    flag_blue: "flag", yellow_flag: "yellow", pit_out: "pit",
+    driver_switch: "pit", pit_stop_visibility: "pit"
   };
+  function overtakeTag(e) {
+    if (e.clip === "ovt_lap13") return "#30";
+    if (e.clip === "ovt_lap25") return "DARK";
+    if (e.clip === "ovt_lap32_lapped") return "LAPPED";
+    if (e.clip === "ovt_lap33_kart1") return "#1";
+    return "PASS";
+  }
 
   function renderTimeline() {
     var wrap = $("#tltrack");
@@ -821,8 +970,8 @@
       var t = l.official;
       var hgt = clamp((t - 34.5) / (40.5 - 34.5), 0.1, 1) * 30 + 5;
       var isSlow = t > 37.4;
-      var blocked = (l.lap >= 27 && l.lap <= 30) || l.lap === 21;
-      var behind = l.lap >= 31;
+      var blocked = !!l.audio_only;
+      var behind = l.lap >= 38;                 /* closing on kart #1 (position log) */
       cell.classList.toggle("warn", !!isSlow);
       cell.classList.toggle("cam", blocked);
       cell.classList.toggle("behind", behind);
@@ -834,9 +983,7 @@
         if (String(e.lap) !== String(l.lap)) return;
         if (e.type === "stint_end" || e.type === "position_estimate") return;
         var tagTxt = EVTXT[e.type] || e.type;
-        if (e.type === "overtake") {
-          tagTxt = ({ "13": "#30", "25": "DARK", "32": "LAPPED", "33": "#1" })[String(e.lap)] || "PASS";
-        }
+        if (e.type === "overtake") tagTxt = overtakeTag(e);
         var tag = el("span", "evtag " + (EVCLASS[e.type] || ""), tagTxt);
         tag.title = String(e.detail);
         tag.addEventListener("click", function (ev) {
@@ -847,16 +994,16 @@
       });
       if (l.lap === 1) {
         var po = el("span", "evtag pit", "PIT OUT");
-        po.title = "Pit-out at 1409_2 58.5 s; first timed lap starts 76.1 s";
+        po.title = "You joined the track at 1409_1 120.0 s; 34.45 s out-lap to your first S/F crossing";
         po.addEventListener("click", function (ev) {
           ev.stopPropagation();
-          eventJump({ lap: "0", chapter: "1409_2", t: 58.5 });
+          eventJump({ lap: "0", chapter: "1409_1", t: 120 });
         });
         evs.appendChild(po);
       }
-      if (l.lap >= 31 && l.lap <= 33) {
+      if (l.lap >= 43 && l.lap <= 44) {
         var bh = el("span", "evtag behind", "BEHIND #1");
-        bh.title = "Stalking the Santa-hat kart #1; pass comes on the final lap";
+        bh.title = "You're stalking the Santa-hat kart #1; the pass comes on your final lap";
         evs.appendChild(bh);
       }
 
@@ -871,7 +1018,7 @@
     });
     wrap.innerHTML = "";
     wrap.appendChild(frag);
-    markTimeline(String(ST.lap.lap));
+    markTimeline(ST.lapIdx >= 0 ? String(ST.lap.lap) : "");
   }
 
   function markTimeline(key) {
@@ -883,7 +1030,7 @@
     var frag = document.createDocumentFragment();
     D.events.forEach(function (e) {
       var n = parseInt(e.lap, 10);
-      if (n === 0 && e.type !== "pit_out" && e.type !== "driver_switch") return;
+      if (n === 0 && e.type !== "pit_out") return;
       if (e.type === "position_estimate") return;
       var row = el("div", "evrow");
       row.innerHTML = "<span class='lap'>" + (n === 0 ? "PRE" : "L" + n) + "</span><span class='ty'>" +
@@ -900,18 +1047,10 @@
   }
 
   function eventJump(e) {
-    var n = parseInt(e.lap, 10);
-    var lab = n > 0 && BY["E-" + n] ? "E-" + n : "E-1";
     if (e.clip && CLIPMAP[e.clip]) { openClip(e.clip); return; }
-    if (ST.label !== lab) loadLap(lab);
     var ch = parseInt(String(e.chapter).replace("1409_", ""), 10);
-    if (!isNaN(ch) && ch >= 1 && ch <= 4) {
-      video.pause();
-      ST.file = ch;
-      seekVideoTo(ch, Number(e.t), false);
-      var i = nearestChapterIndex(ch, Number(e.t));
-      if (i >= 0) { ST.d = ST.lap.d[i]; ST.lastD = -1; }
-      updateReadout(); drawCharts(); drawMap(); paintPills();
+    if (!isNaN(ch) && ch >= 1 && ch <= NCH) {
+      seekGlobal((ch - 1) * CHLEN + Number(e.t), null);
     }
     document.getElementById("hero").scrollIntoView({ block: "start" });
   }
@@ -920,9 +1059,10 @@
     var box = $("#blockList");
     var frag = document.createDocumentFragment();
     var items = [
-      { lap: "0", chapter: "1409_2", t: 0, title: "Pit stop", why: "Camera on Taj's chest for the whole stop — karts queued or passing in the pit lane cannot be counted. 4th-in / 7th-out is the team's word." },
-      { lap: "21", chapter: "1409_3", t: 287, title: "Lap 21", why: "Brief camera slip (~15 s) to the race suit; no track view." },
-      { lap: "27–30", chapter: "1409_4", t: 0, title: "Laps 27–30", why: "~80 s on the chest again. Those four lap times come from the engine audio, not the video pictures." }
+      { lap: "0", chapter: "1409_1", t: 0, title: "Pre-race", why: "Your camera pointed at your race suit in the pits — engine off, no track view. You drove the whole 44-lap stint: what looked like a driver switch at ch2 0:57 was you flipping the mount back up." },
+      { lap: "2–11", chapter: "1409_1", t: 190, title: "Laps 2–11", why: "Your mount flops down at ch1 3:10 and rests on your neck until ch2 0:59. No pictures for 10 full laps — your lap times and corner zones come from the engine audio + head-turn sensor (low-confidence zone times)." },
+      { lap: "33", chapter: "1409_3", t: 287, title: "Lap 33", why: "Brief camera slip (~15 s) onto your race suit; no track view." },
+      { lap: "40–41", chapter: "1409_3", t: 516, title: "Laps 40–41", why: "Your mount flops down again at ch3 8:36 until ch4 1:08 — two audio-only laps on the run-in to the yellow flag." }
     ];
     items.forEach(function (it) {
       var row = el("div", "evrow");
@@ -949,13 +1089,19 @@
     steps.forEach(function (s, i) {
       if (i) frag.appendChild(el("span", "arrow", "→"));
       var n = el("span", "step");
-      n.innerHTML = (s.lap === 1 ? "pit-out " : "lap " + s.lap + " ") + "<b>P" + s.pos + "</b>";
-      n.title = "Estimated position; see position_log confidence";
-      n.addEventListener("click", function () { var l = BY["E-" + Math.min(33, s.lap)]; if (l) loadLap(l.label); });
+      if (s.pos === null) {
+        n.innerHTML = "lap " + s.lap + " <b>P?</b>";
+        n.title = "No video — your mount was down (audio-only); position not observable";
+      } else {
+        n.innerHTML = (s.lap === 1 ? "pit-out " : "lap " + s.lap + " ") + "<b>P" + s.pos + "</b>";
+        n.title = "Estimated position; see position_log confidence";
+        n.addEventListener("click", function () { var l = BY["E-" + Math.min(D.meta.laps, s.lap)]; if (l) loadLap(l.label); });
+      }
       frag.appendChild(n);
     });
     var fin = el("span", "step");
-    fin.innerHTML = "flag <b>~P3</b>";
+    fin.innerHTML = "flag <b>~P" + (D.meta.position_finish_estimate || 4) + "</b>";
+    fin.title = "Model estimate from a 7th-place rejoin; your P3 podium memory stands if the rejoin was actually 6th";
     frag.appendChild(el("span", "arrow", "→"));
     frag.appendChild(fin);
     box.innerHTML = "";
@@ -1048,15 +1194,18 @@
     var g = fit(cv), ctx = g.ctx, w = g.w, h = g.h;
     var pad = { l: 44, r: 14, t: 14, b: 26 };
     var ymin = 34.2, ymax = 40.8;
-    var X = function (n) { return pad.l + (n - 1) / 32 * (w - pad.l - pad.r); };
+    var LAST = D.meta.laps;
+    var XR = function (n) { return pad.l + (n - 1) / (LAST - 1) * (w - pad.l - pad.r); };
     var Y = function (t) { return pad.t + (ymax - t) / (ymax - ymin) * (h - pad.t - pad.b); };
 
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#0c0c0d"; ctx.fillRect(0, 0, w, h);
 
-    /* camera-block band */
+    /* camera-block bands */
     ctx.fillStyle = "rgba(255,176,0,.05)";
-    ctx.fillRect(X(27), pad.t, X(30.9) - X(27), h - pad.t - pad.b);
+    D.camBlocks.forEach(function (b) {
+      ctx.fillRect(XR(b.from), pad.t, XR(b.to + 1) - XR(b.from), h - pad.t - pad.b);
+    });
 
     ctx.font = "9px ui-monospace, Consolas, monospace";
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
@@ -1066,15 +1215,16 @@
       ctx.fillStyle = "#7a776f"; ctx.fillText(String(t), pad.l - 6, Y(t));
     });
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    [1, 5, 10, 15, 20, 25, 30, 33].forEach(function (n) {
-      ctx.fillStyle = "#5c5a54"; ctx.fillText("L" + n, X(n), h - 15);
+    [1, 5, 10, 15, 20, 25, 30, 35, 40, 44].forEach(function (n) {
+      if (n > LAST) return;
+      ctx.fillStyle = "#5c5a54"; ctx.fillText("L" + n, XR(n), h - 15);
     });
     ctx.fillStyle = "#8a877e";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText("LAP TIME (s)", 5, 3);
     ctx.fillStyle = "#7a6a3a";
     ctx.textAlign = "right";
-    ctx.fillText("camera blocked", w - 8, 3);
+    ctx.fillText("mount down", w - 8, 3);
 
     /* trend line */
     var tr = D.consistency.trend;
@@ -1084,14 +1234,14 @@
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.moveTo(X(1), Y(midT + slope * (1 - 17)));
-    ctx.lineTo(X(33), Y(midT + slope * (33 - 17)));
+    ctx.moveTo(XR(1), Y(midT + slope * (1 - (LAST + 1) / 2)));
+    ctx.lineTo(XR(LAST), Y(midT + slope * (LAST - (LAST + 1) / 2)));
     ctx.stroke();
     ctx.setLineDash([]);
 
     /* lap dots */
     LAPS.forEach(function (l) {
-      var x = X(l.lap), y = Y(l.official);
+      var x = XR(l.lap), y = Y(l.official);
       var c = l.lap === BEST_LAP ? "#ffb000" : (l.official > 37.4 ? "#d0604a" : (l.official <= BEST_T + 0.35 ? "#58b878" : "#b9b4a9"));
       ctx.fillStyle = c;
       ctx.beginPath(); ctx.arc(x, y, l.lap === BEST_LAP ? 4 : 2.8, 0, 6.2832); ctx.fill();
@@ -1100,18 +1250,18 @@
         ctx.fillStyle = "#ffd98a";
         ctx.font = "600 9px ui-monospace, Consolas, monospace";
         ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-        ctx.fillText("best 34.82", x, y - 6);
+        ctx.fillText("best " + BEST_T.toFixed(2), x, y - 6);
       }
     });
 
     /* tiles */
     var tiles = [
-      ["34.82", "best lap (28)", "accent"],
-      ["36.02", "median", ""],
-      ["36.31", "first 10 clean", ""],
-      ["35.65", "last 10", "good"],
-      ["−0.034", "s per lap trend", "accent"],
-      ["0.75", "sd (s)", ""]
+      [BEST_T.toFixed(2), "best lap (" + BEST_LAP + ")", "accent"],
+      [D.consistency.median.toFixed(2), "median", ""],
+      [D.consistency.trend.first10_mean.toFixed(2), "first 10 clean", ""],
+      [D.consistency.trend.last10_mean.toFixed(2), "last 10", "good"],
+      [(D.consistency.trend.slope_s_per_lap < 0 ? "−" : "+") + Math.abs(D.consistency.trend.slope_s_per_lap).toFixed(3), "s per lap trend", "accent"],
+      [D.consistency.sd.toFixed(2), "sd (s)", ""]
     ];
     var box = $("#fatigueTiles");
     var frag = document.createDocumentFragment();
@@ -1127,9 +1277,10 @@
   /* ---------------------------------------------------------- readout */
   function updateReadout() {
     var rd = $("#readout");
-    if (ST.idle) {
-      rd.innerHTML = "<span class='rd'><span>camera</span><b>1409_1</b></span>" +
-        "<span class='rd'><span>status</span><b>pre-race · no track view</b></span>";
+    if (ST.lapIdx < 0) {
+      var pre = curG() < JOIN_G;
+      rd.innerHTML = "<span class='rd'><span>camera</span><b>1409_" + chOf(active()) + "</b></span>" +
+        "<span class='rd'><span>status</span><b>" + (pre ? "pre-race · no track view" : "out-lap · 34.45 s to the line") + "</b></span>";
       return;
     }
     var lap = ST.lap;
@@ -1151,6 +1302,8 @@
   function openClip(id) {
     var c = CLIPMAP[id];
     if (!c) return;
+    ST.resumeAfterClip = !active().paused;
+    active().pause();
     $("#modalTitle").textContent = c.label;
     $("#modalSub").textContent = c.chapter + " · start " + Number(c.start).toFixed(1) + " s · " +
       Number(c.dur).toFixed(0) + "s · " + c.note;
@@ -1161,8 +1314,10 @@
     if (p && p.catch) p.catch(function () {});
   }
   function openCeremony() {
+    ST.resumeAfterClip = !active().paused;
+    active().pause();
     $("#modalTitle").textContent = "Post-race ceremony — 1412_1";
-    $("#modalSub").textContent = "optional footer footage · not part of the stint";
+    $("#modalSub").textContent = "optional footer footage · not part of your stint";
     clipVid.src = CEREMONY_SRC;
     modal.hidden = false;
     $("#modalClose").focus();
@@ -1174,6 +1329,7 @@
     clipVid.removeAttribute("src");
     clipVid.load();
     modal.hidden = true;
+    if (ST.resumeAfterClip) { ST.resumeAfterClip = false; setPlaying(true); }
   }
   $("#modalClose").addEventListener("click", closeClip);
   modal.addEventListener("click", function (e) { if (e.target === modal) closeClip(); });
@@ -1183,13 +1339,38 @@
 
   /* ---------------------------------------------------------- wiring */
   function wire() {
-    $all(".chapbtn").forEach(function (b) {
-      b.addEventListener("click", function () { selectChapter(Number(b.dataset.ch)); });
+    vids.forEach(bindVideo);
+
+    $("#btnPlay").addEventListener("click", togglePlay);
+    $("#btnLoop").addEventListener("click", function () {
+      ST.loopLap = !ST.loopLap;
+      this.setAttribute("aria-pressed", ST.loopLap ? "true" : "false");
+      this.title = ST.loopLap ? "Looping the current lap — click to play through the whole stint" : "Repeat the current lap instead of playing through";
     });
-    $all(".tgl").forEach(function (b) {
+    $("#btnMute").addEventListener("click", function () {
+      ST.muted = !ST.muted;
+      active().muted = ST.muted;
+      this.setAttribute("aria-pressed", ST.muted ? "true" : "false");
+      this.classList.toggle("is-off", ST.muted);
+      this.setAttribute("aria-label", ST.muted ? "Unmute engine audio" : "Mute engine audio");
+    });
+
+    var scrub = $("#scrub");
+    scrub.max = String(END_G);
+    scrub.addEventListener("pointerdown", function () { ST.scrubbing = true; });
+    scrub.addEventListener("pointerup", function () { ST.scrubbing = false; paintScrub(curG()); });
+    scrub.addEventListener("input", function () {
+      if (ST._rafSeek) return;
+      ST._rafSeek = true;
+      var val = Number(scrub.value);
+      requestAnimationFrame(function () { ST._rafSeek = false; seekGlobal(val, null); });
+    });
+    scrub.addEventListener("change", function () { ST.scrubbing = false; seekGlobal(Number(scrub.value), null); });
+
+    $all(".tgl[data-metric]").forEach(function (b) {
       b.addEventListener("click", function () {
         ST.metric = b.dataset.metric;
-        $all(".tgl").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        $all(".tgl[data-metric]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
         renderHeat();
       });
     });
@@ -1200,9 +1381,22 @@
 
     document.addEventListener("click", function (e) {
       var t = e.target.closest ? e.target.closest("[data-clip]") : null;
-      if (t) { openClip(t.dataset.clip); }
+      if (t) { openClip(t.dataset.clip); return; }
+      var s = e.target.closest ? e.target.closest("[data-seek-lap]") : null;
+      if (s) {
+        loadLap("E-" + s.dataset.seekLap);
+        showTab("race");
+        document.getElementById("hero").scrollIntoView({ block: "start" });
+      }
     });
     $("#ceremonyBtn").addEventListener("click", openCeremony);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === " " && (e.target === document.body || e.target === active())) {
+        e.preventDefault();
+        togglePlay();
+      }
+    });
 
     CHARTS.forEach(function (cfg) {
       var cv = document.getElementById(cfg.id);
@@ -1238,7 +1432,6 @@
 
     var map = $("#map");
     map.addEventListener("pointerdown", function (ev) {
-      if (ST.idle) return;
       var r = map.getBoundingClientRect();
       var mx = ev.clientX - r.left, my = ev.clientY - r.top;
       mapFit(r.width, r.height);
@@ -1261,7 +1454,7 @@
 
     var lastTs = 0;
     function tick(ts) {
-      if (!video.paused && ts - lastTs > 32) {
+      if (!active().paused && ts - lastTs > 32) {
         lastTs = ts;
         onVideoTime(false);
       }
@@ -1324,11 +1517,25 @@
     drawFatigue();
     wire();
     wireTabs();
+    buildScrubTicks();
     var h = String(location.hash || "").replace("#", "");
     showTab(TABS.indexOf(h) >= 0 ? h : "race");
-    loadLap(ST.label);
+    /* open at the track join, paused, ready to play through all 44 laps */
+    active().dataset.ch = "1";
+    active().muted = ST.muted;
+    standby().muted = true;
+    seekGlobal(JOIN_G, false);
+    preloadNext();
+    updatePlayBtn();
     setTimeout(redrawAll, 60);
   }
+
+  /* small debug/test hook (harmless in production) */
+  window.__debrief = {
+    ST: ST, seek: seekGlobal, g: curG, active: active, standby: standby,
+    swap: doSwap, lapIdxAt: lapIdxAt, setPlaying: setPlaying,
+    END_G: END_G, JOIN_G: JOIN_G, CHLEN: CHLEN
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
