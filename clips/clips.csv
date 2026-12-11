@@ -1,0 +1,12 @@
+clip_id,clip_file,source_file,start_s,duration_s,label,note
+pit_out,pit_out.mp4,1409_2,47,28.06,Pit-out: rolling out of the box,rejoins into clear air at 58.5 s
+ovt_lap13,ovt_lap13.mp4,1409_3,0,9.08,Overtake 1: kart #30 — lap 13,inside on the top section before the bridge
+ovt_lap25,ovt_lap25.mp4,1409_3,416,11.7,Overtake 2: the dark kart — lap 25,pass on the left early in the lap
+ovt_lap32_lapped,ovt_lap32_lapped.mp4,1409_4,149.5,17.47,Overtake 3: green/yellow kart — lap 32,lapped traffic; blue flag follows; thumbs-up
+ovt_lap33_kart1,ovt_lap33_kart1.mp4,1409_4,167,13.96,Overtake 4: kart #1 — final lap,the run through T12–T14 to the gantry
+battle_kart1_60s,battle_kart1_60s.mp4,1409_4,145,60.97,The kart #1 battle — last 60 s,"laps 31–33: following, alongside the backmarker, then the pass"
+best_lap28,best_lap28.mp4,1409_3,519,43.55,Lap 28: audio-timed 34.82 s (camera blocked),the best lap of the stint happened with the camera on Taj's chest
+best_filmed_lap,best_filmed_lap.mp4,1409_4,167,42.96,Fastest lap on camera — lap 33 (35.02 s),"clean final lap, including the pass on kart #1"
+t8t12_best,t8t12_best.mp4,1409_4,181,20.93,T8–T12: fastest filmed lap (33),compared with the median lap 1 clip
+t8t12_median,t8t12_median.mp4,1409_2,87.5,20.54,T8–T12: median lap (lap 1),12.27 s through the complex
+blue_flag,blue_flag.mp4,1409_4,163,9.96,Blue flag — lapping slower traffic,flag shown on the right after the green/yellow pass
