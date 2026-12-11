@@ -380,10 +380,10 @@
   }
 
   var CHARTS = [
-    { id: "ch-speed", key: "v", min: 0, max: 65, color: "#57e39b", label: "SPEED km/h · ENGINE AUDIO", grid: [0, 20, 40, 60], top: 23, ghost: true },
-    { id: "ch-yaw", key: "yaw_s", min: -90, max: 90, color: "#5cc8ff", label: "YAW °/s · HEAD TURNS SMOOTHED", grid: [-60, 0, 60], top: 16, ghost: false },
-    { id: "ch-brake", key: "brake", min: 0, max: 0.5, color: "#ff8a75", label: "BRAKING g", grid: [0, 0.25, 0.5], top: 16, ghost: false },
-    { id: "ch-delta", key: "delta", min: -1.2, max: 2.4, color: "#b18cff", label: "Δ VS LAP 28 (s)", grid: [-1, 0, 1, 2], top: 16, ghost: false }
+    { id: "ch-speed", key: "v", min: 0, max: 65, color: "#ffb000", label: "SPEED km/h · ENGINE AUDIO", grid: [0, 20, 40, 60], top: 23, ghost: true },
+    { id: "ch-yaw", key: "yaw_s", min: -90, max: 90, color: "#9aa5ad", label: "YAW °/s · HEAD TURNS SMOOTHED", grid: [-60, 0, 60], top: 16, ghost: false },
+    { id: "ch-brake", key: "brake", min: 0, max: 0.5, color: "#d0604a", label: "BRAKING g", grid: [0, 0.25, 0.5], top: 16, ghost: false },
+    { id: "ch-delta", key: "delta", min: -1.2, max: 2.4, color: "#d9d4c8", label: "Δ VS LAP 28 (s)", grid: [-1, 0, 1, 2], top: 16, ghost: false }
   ];
 
   function drawCharts() {
@@ -400,14 +400,14 @@
     var Y = function (v) { return pad.t + (cfg.max - clamp(v, cfg.min, cfg.max)) / (cfg.max - cfg.min) * plotH; };
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#0a0e12";
+    ctx.fillStyle = "#0c0c0d";
     ctx.fillRect(0, 0, w, h);
 
     var active = ST.idle ? null : cornerAt(ST.d);
     var lap = ST.lap;
 
     if (ST.idle) {
-      ctx.fillStyle = "#3f4b56";
+      ctx.fillStyle = "#5c5a54";
       ctx.font = "10px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("1409_1 — pre-race, camera on the driver's chest. Pick 1409_2 onward for telemetry.", w / 2, h / 2);
@@ -418,7 +418,7 @@
     for (var ci = 0; ci < CORNERS.length; ci++) {
       var c = CORNERS[ci];
       var x1 = X(c.start), x2 = X(c.end);
-      if (active && active.id === c.id) ctx.fillStyle = "rgba(255,77,61,.10)";
+      if (active && active.id === c.id) ctx.fillStyle = "rgba(255,176,0,.10)";
       else if (ci % 2 === 0) ctx.fillStyle = "rgba(255,255,255,.022)";
       else ctx.fillStyle = "rgba(255,255,255,.008)";
       ctx.fillRect(x1, pad.t, Math.max(1, x2 - x1), plotH + pad.b);
@@ -439,11 +439,11 @@
       var gv = cfg.grid[gi], gy = Y(gv);
       ctx.strokeStyle = gv === 0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.06)";
       ctx.beginPath(); ctx.moveTo(pad.l, gy + .5); ctx.lineTo(w - pad.r, gy + .5); ctx.stroke();
-      ctx.fillStyle = "#54626e";
+      ctx.fillStyle = "#7a776f";
       ctx.fillText(String(gv), pad.l - 6, gy);
     }
     ctx.textAlign = "center";
-    ctx.fillStyle = "#3f4b56";
+    ctx.fillStyle = "#5c5a54";
     for (var xd = 0; xd <= 500; xd += 100) {
       var gx = X(xd);
       ctx.strokeStyle = "rgba(255,255,255,.03)";
@@ -478,8 +478,8 @@
 
     if (cfg.key === "v") {
       var grad = ctx.createLinearGradient(0, pad.t, 0, h);
-      grad.addColorStop(0, "rgba(87,227,155,.16)");
-      grad.addColorStop(1, "rgba(87,227,155,0)");
+      grad.addColorStop(0, "rgba(255,176,0,.14)");
+      grad.addColorStop(1, "rgba(255,176,0,0)");
       ctx.beginPath();
       ctx.moveTo(X(lap.d[0]), Y(cfg.min));
       for (var k = 0; k < lap.d.length; k++) ctx.lineTo(X(lap.d[k]), Y(lap.v[k]));
@@ -520,7 +520,7 @@
 
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.font = "600 8.5px ui-monospace, Consolas, monospace";
-    ctx.fillStyle = "#6f7d8a";
+    ctx.fillStyle = "#8a877e";
     ctx.fillText(cfg.label, 5, 3);
     if (isNum(hv)) {
       ctx.fillStyle = cfg.color;
@@ -536,7 +536,7 @@
         var cc = CORNERS[q];
         var cx = (X(cc.start) + X(cc.end)) / 2;
         if (X(cc.end) - X(cc.start) < 15) continue;
-        ctx.fillStyle = (active && active.id === cc.id) ? "#ff8a75" : "#6f7d8a";
+        ctx.fillStyle = (active && active.id === cc.id) ? "#ffb000" : "#8a877e";
         ctx.fillText(cc.id, cx, pad.t - 4);
       }
     }
@@ -565,8 +565,9 @@
     return [f.ox + (x - f.xmin) * f.s, f.oy + (f.ymax - y) * f.s];
   }
   function speedColor(v) {
+    /* single-hue amber scale: dim = slow, bright = fast */
     var t = clamp((v - 30) / (62 - 30), 0, 1);
-    return "hsl(" + (225 - 225 * t).toFixed(0) + ",85%,58%)";
+    return "hsl(42,92%," + (26 + 32 * t).toFixed(0) + "%)";
   }
   function trackIndexAt(d) {
     var t = D.track.d, lo = 0, hi = t.length - 1;
@@ -593,7 +594,7 @@
     ctx.beginPath(); ctx.arc(p[0], p[1], 9, 0, 6.2832); ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(p[0], p[1], 4.2, 0, 6.2832); ctx.fill();
-    ctx.strokeStyle = "#ff4d3d"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = "#ffb000"; ctx.lineWidth = 1.6; ctx.stroke();
   }
 
   function renderMapBase(w, h) {
@@ -604,7 +605,7 @@
     var ctx = mapBase.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#080b0e";
+    ctx.fillStyle = "#0c0c0d";
     ctx.fillRect(0, 0, w, h);
 
     mapFit(w, h);
@@ -645,9 +646,9 @@
       if (cc.id === "T1") { ox = 4; oy = 12; }
       if (cc.id === "T9") { ox = 14; oy = 2; }
       if (cc.id === "T11") { ox = -14; oy = 0; }
-      ctx.lineWidth = 3; ctx.strokeStyle = "#080b0e";
+      ctx.lineWidth = 3; ctx.strokeStyle = "#0c0c0d";
       ctx.strokeText(cc.id, q[0] + ox, q[1] + oy);
-      ctx.fillStyle = "#c7d3de";
+      ctx.fillStyle = "#d6d3cc";
       ctx.fillText(cc.id, q[0] + ox, q[1] + oy);
     }
   }
@@ -688,11 +689,15 @@
         }
         var t = (worst === best) ? 0 : (cfg.better === "low" ? (v - best) : (best - v)) / Math.abs(worst - best);
         t = clamp(t, 0, 1);
-        var hue = 140 - 140 * t;
-        var bg = "hsla(" + hue.toFixed(0) + ",62%," + (33 - 6 * t).toFixed(0) + "%," + (0.35 + 0.4 * t).toFixed(2) + ")";
+        /* meaning only: green at row best -> neutral -> red at row worst */
+        var r, g, b;
+        if (t < 0.5) { var u = t / 0.5; r = 88 + (185 - 88) * u; g = 184 + (180 - 184) * u; b = 120 + (169 - 120) * u; }
+        else { var u2 = (t - 0.5) / 0.5; r = 185 + (208 - 185) * u2; g = 180 + (96 - 180) * u2; b = 169 + (74 - 169) * u2; }
+        var col = "rgb(" + r.toFixed(0) + "," + g.toFixed(0) + "," + b.toFixed(0) + ")";
+        var bg = "rgba(" + r.toFixed(0) + "," + g.toFixed(0) + "," + b.toFixed(0) + "," + (0.04 + 0.07 * t).toFixed(2) + ")";
         var sel = (!ST.idle && ST.label === laps[i].label) ? " is-sel" : "";
         var txt = v.toFixed(cfg.dp);
-        body += "<td class='" + sel.trim() + "' style='background:" + bg + "' data-label='" + laps[i].label +
+        body += "<td class='" + sel.trim() + "' style='background:" + bg + ";color:" + col + "' data-label='" + laps[i].label +
           "' data-corner='" + c.id + "' title='Lap " + laps[i].lap + " " + c.id + ": " + txt +
           " (" + cfg.label + ")'>" + txt + "</td>";
       });
@@ -707,6 +712,8 @@
         var c = CORNERS.filter(function (x) { return x.id === cid; })[0];
         if (ST.label !== lab) loadLap(lab);
         setTimeout(function () { seekToDistance(Math.max(0, c.apex - 12)); }, 30);
+        showTab("race");
+        document.getElementById("hero").scrollIntoView({ block: "start" });
       });
     });
     $("#heatHint").textContent = cfg.label + " · green = best in row";
@@ -747,7 +754,7 @@
     var Y = function (v) { return pad.t + (vmax - v) / (vmax - vmin) * (h - pad.t - pad.b); };
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#080b0e"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#0c0c0d"; ctx.fillRect(0, 0, w, h);
 
     var zones = [["T8", 225, 262], ["T9", 262, 281], ["T10", 281, 305], ["T11", 305, 329], ["T12", 329, 378]];
     zones.forEach(function (z, i) {
@@ -755,7 +762,7 @@
       ctx.fillRect(X(z[1]), pad.t, X(z[2]) - X(z[1]), h - pad.t - pad.b);
       ctx.strokeStyle = "rgba(255,255,255,.08)";
       ctx.beginPath(); ctx.moveTo(X(z[1]) + .5, pad.t); ctx.lineTo(X(z[1]) + .5, h - pad.b); ctx.stroke();
-      ctx.fillStyle = "#6f7d8a";
+      ctx.fillStyle = "#8a877e";
       ctx.font = "600 9px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "bottom";
       ctx.fillText(z[0], (X(z[1]) + X(z[2])) / 2, pad.t - 1);
@@ -766,14 +773,14 @@
     [30, 40, 50].forEach(function (v) {
       ctx.strokeStyle = "rgba(255,255,255,.06)";
       ctx.beginPath(); ctx.moveTo(pad.l, Y(v) + .5); ctx.lineTo(w - pad.r, Y(v) + .5); ctx.stroke();
-      ctx.fillStyle = "#54626e"; ctx.fillText(String(v), pad.l - 5, Y(v));
+      ctx.fillStyle = "#7a776f"; ctx.fillText(String(v), pad.l - 5, Y(v));
     });
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     [225, 262, 281, 305, 329, 378].forEach(function (d) {
-      ctx.fillStyle = "#3f4b56"; ctx.fillText(d + " m", X(d), h - 13);
+      ctx.fillStyle = "#5c5a54"; ctx.fillText(d + " m", X(d), h - 13);
     });
 
-    var sets = [["E-28", "#b18cff"], ["E-1", "#5ef2a0"], ["E-3", "#ff6b5b"]];
+    var sets = [["E-28", "#ffb000"], ["E-1", "#9aa5ad"], ["E-3", "#d0604a"]];
     sets.forEach(function (s) {
       var lap = BY[s[0]];
       if (!lap) return;
@@ -881,7 +888,7 @@
       var row = el("div", "evrow");
       row.innerHTML = "<span class='lap'>" + (n === 0 ? "PRE" : "L" + n) + "</span><span class='ty'>" +
         (EVTXT[e.type] || e.type) + "</span><span class='de'>" + String(e.detail) +
-        " <span style='color:#3f4b56'>· " + e.chapter + " " + Number(e.t).toFixed(1) + "s</span></span>";
+        " <span style='color:#5c5a54'>· " + e.chapter + " " + Number(e.t).toFixed(1) + "s</span></span>";
       var b = el("button", "btn", e.clip ? "▶ Watch" : "▶ Jump");
       b.type = "button";
       b.addEventListener("click", function () { eventJump(e); });
@@ -987,7 +994,7 @@
     var frag = document.createDocumentFragment();
     (C.top_fixes || []).forEach(function (f, i) {
       var a = el("article", "fix");
-      var num = el("div", "num", "0" + (f.rank || (i + 1)) + " · fix");
+      var num = el("div", "num", "0" + (f.rank || (i + 1)));
       var h = el("h3", null, f.title);
       var big = el("div", "big", f.time_value || "");
       var p = el("p", null, f.body);
@@ -1004,31 +1011,34 @@
     $("#sprintCompare").textContent = C.sprint_comparison || "";
     $("#cmpFig").src = ASSET_BASE + "figs/compare_sprint.png";
 
-    var caveats = $("#footCaveats");
-    caveats.innerHTML = "";
     var coachCaveats = $("#coachCaveats");
     coachCaveats.innerHTML = "";
     (C.honest_caveats || []).forEach(function (t) {
-      caveats.appendChild(el("li", null, t));
       coachCaveats.appendChild(el("li", null, t));
     });
   }
 
-  function renderClipRow(boxId, picks) {
-    var box = document.getElementById(boxId);
-    if (!box) return;
+  /* full clip index — every clip opens in the modal */
+  function renderClipIndex() {
+    var tb = $("#clipIndex tbody");
+    if (!tb) return;
     var frag = document.createDocumentFragment();
-    picks.forEach(function (id, i) {
-      var c = CLIPMAP[id];
-      if (!c) return;
-      var card = el("div", "clipcard");
-      card.innerHTML = "<video controls playsinline preload='none' src='" + CLIP_SRC(c.clip_file) +
-        "' aria-label='" + c.label + "'></video>" +
-        "<div class='cap'><b>" + c.label + "</b><span>" + (i === 0 ? "clip" : "") + "</span></div>";
-      frag.appendChild(card);
+    D.clips.forEach(function (c) {
+      var tr = el("tr");
+      tr.innerHTML = "<td class='l'><b>" + c.label + "</b></td>" +
+        "<td>" + c.chapter + " · " + Number(c.start).toFixed(1) + " s</td>" +
+        "<td>" + Number(c.dur).toFixed(0) + " s</td>" +
+        "<td class='l'><span class='mini note'>" + c.note + "</span></td>";
+      var td = el("td");
+      var b = el("button", "btn", "Watch");
+      b.type = "button";
+      b.dataset.clip = c.clip_id;
+      td.appendChild(b);
+      tr.appendChild(td);
+      frag.appendChild(tr);
     });
-    box.innerHTML = "";
-    box.appendChild(frag);
+    tb.innerHTML = "";
+    tb.appendChild(frag);
   }
 
   /* ---------------------------------------------------------- fatigue chart */
@@ -1042,10 +1052,10 @@
     var Y = function (t) { return pad.t + (ymax - t) / (ymax - ymin) * (h - pad.t - pad.b); };
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#080b0e"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#0c0c0d"; ctx.fillRect(0, 0, w, h);
 
     /* camera-block band */
-    ctx.fillStyle = "rgba(255,200,87,.055)";
+    ctx.fillStyle = "rgba(255,176,0,.05)";
     ctx.fillRect(X(27), pad.t, X(30.9) - X(27), h - pad.t - pad.b);
 
     ctx.font = "9px ui-monospace, Consolas, monospace";
@@ -1053,13 +1063,13 @@
     [35, 36, 37, 38, 39, 40].forEach(function (t) {
       ctx.strokeStyle = "rgba(255,255,255,.055)";
       ctx.beginPath(); ctx.moveTo(pad.l, Y(t) + .5); ctx.lineTo(w - pad.r, Y(t) + .5); ctx.stroke();
-      ctx.fillStyle = "#54626e"; ctx.fillText(String(t), pad.l - 6, Y(t));
+      ctx.fillStyle = "#7a776f"; ctx.fillText(String(t), pad.l - 6, Y(t));
     });
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     [1, 5, 10, 15, 20, 25, 30, 33].forEach(function (n) {
-      ctx.fillStyle = "#3f4b56"; ctx.fillText("L" + n, X(n), h - 15);
+      ctx.fillStyle = "#5c5a54"; ctx.fillText("L" + n, X(n), h - 15);
     });
-    ctx.fillStyle = "#6f7d8a";
+    ctx.fillStyle = "#8a877e";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText("LAP TIME (s)", 5, 3);
     ctx.fillStyle = "#7a6a3a";
@@ -1070,7 +1080,7 @@
     var tr = D.consistency.trend;
     var midT = D.consistency.median;
     var slope = tr.slope_s_per_lap;
-    ctx.strokeStyle = "rgba(177,140,255,.85)";
+    ctx.strokeStyle = "rgba(233,230,222,.55)";
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -1082,12 +1092,12 @@
     /* lap dots */
     LAPS.forEach(function (l) {
       var x = X(l.lap), y = Y(l.official);
-      var c = l.lap === BEST_LAP ? "#b18cff" : (l.official > 37.4 ? "#ff6b5b" : (l.official <= BEST_T + 0.35 ? "#57e39b" : "#ffc857"));
+      var c = l.lap === BEST_LAP ? "#ffb000" : (l.official > 37.4 ? "#d0604a" : (l.official <= BEST_T + 0.35 ? "#58b878" : "#b9b4a9"));
       ctx.fillStyle = c;
       ctx.beginPath(); ctx.arc(x, y, l.lap === BEST_LAP ? 4 : 2.8, 0, 6.2832); ctx.fill();
       if (l.lap === BEST_LAP) {
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = "#dcccff";
+        ctx.fillStyle = "#ffd98a";
         ctx.font = "600 9px ui-monospace, Consolas, monospace";
         ctx.textAlign = "center"; ctx.textBaseline = "bottom";
         ctx.fillText("best 34.82", x, y - 6);
@@ -1096,11 +1106,11 @@
 
     /* tiles */
     var tiles = [
-      ["34.82", "best lap (28)", "purple"],
+      ["34.82", "best lap (28)", "accent"],
       ["36.02", "median", ""],
-      ["36.31", "first 10 clean", "accent"],
+      ["36.31", "first 10 clean", ""],
       ["35.65", "last 10", "good"],
-      ["−0.034", "s per lap trend", "purple"],
+      ["−0.034", "s per lap trend", "accent"],
       ["0.75", "sd (s)", ""]
     ];
     var box = $("#fatigueTiles");
@@ -1260,6 +1270,43 @@
     requestAnimationFrame(tick);
   }
 
+  /* ---------------------------------------------------------- tabs */
+  var TABS = ["race", "debrief", "data"];
+  function redrawAll() { drawCharts(); drawMap(); drawDive(); drawFatigue(); }
+  function showTab(name) {
+    if (TABS.indexOf(name) < 0) name = "race";
+    TABS.forEach(function (t) {
+      var panel = document.getElementById("tab-" + t);
+      var btn = document.getElementById("tabbtn-" + t);
+      var on = t === name;
+      panel.hidden = !on;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.tabIndex = on ? 0 : -1;
+    });
+    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+    /* canvases in a just-shown panel need a layout pass before drawing */
+    setTimeout(redrawAll, 40);
+  }
+  function wireTabs() {
+    TABS.forEach(function (t) {
+      document.getElementById("tabbtn-" + t).addEventListener("click", function () { showTab(t); });
+    });
+    var bar = $(".tabbar");
+    bar.addEventListener("keydown", function (e) {
+      var i = TABS.indexOf(document.activeElement.id.replace("tabbtn-", ""));
+      if (i < 0) return;
+      var nx = null;
+      if (e.key === "ArrowRight") nx = (i + 1) % TABS.length;
+      else if (e.key === "ArrowLeft") nx = (i + TABS.length - 1) % TABS.length;
+      else if (e.key === "Home") nx = 0;
+      else if (e.key === "End") nx = TABS.length - 1;
+      if (nx == null) return;
+      e.preventDefault();
+      showTab(TABS[nx]);
+      document.getElementById("tabbtn-" + TABS[nx]).focus();
+    });
+  }
+
   /* ---------------------------------------------------------- init */
   function init() {
     renderLapstrip();
@@ -1272,13 +1319,15 @@
     renderPositions();
     renderMistakes();
     renderCoaching();
-    renderClipRow("diveClips", ["t8t12_best", "t8t12_median"]);
-    renderClipRow("coachClips", ["battle_kart1_60s", "best_filmed_lap", "blue_flag"]);
+    renderClipIndex();
     drawDive();
     drawFatigue();
     wire();
+    wireTabs();
+    var h = String(location.hash || "").replace("#", "");
+    showTab(TABS.indexOf(h) >= 0 ? h : "race");
     loadLap(ST.label);
-    setTimeout(function () { drawCharts(); drawMap(); drawDive(); drawFatigue(); }, 60);
+    setTimeout(redrawAll, 60);
   }
 
   if (document.readyState === "loading") {

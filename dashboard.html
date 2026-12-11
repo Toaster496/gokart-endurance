@@ -3,49 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Penrite endurance race — Taj's stint · driver dashboard</title>
+<title>Penrite endurance race — Taj's stint · debrief sheet</title>
 <meta name="description" content="Taj's 33-lap endurance stint at Penrite Raceway: onboard video synced to engine-audio speed, yaw and braking, corner analysis, race timeline and coaching.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ff4d3d'/%3E%3Cpath d='M7 22 L16 8 L25 22' stroke='%23080a0c' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f0f10'/%3E%3Cpath d='M7 24 L16 7 L25 24' stroke='%23ffb000' stroke-width='4' fill='none'/%3E%3C/svg%3E">
 </head>
-<body>
+<body class="debrief-sheet">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="masthead">
-  <div class="brand">
-    <div class="mark">Penrite Raceway <span>//</span> driver debrief</div>
-    <h1>Penrite endurance race — Taj's stint</h1>
-    <div class="sub">Le Mans Entertainment, Melbourne · 33 laps · ~20 minutes · helmet camera 720p60</div>
+  <div class="mast-meta">
+    <span>Penrite Raceway · Le Mans Entertainment, Melbourne</span>
+    <span>Driver: Taj · rental Toni Sprint kart</span>
+    <span>Helmet cam HERO9 · 720p60 · no GPS</span>
   </div>
-  <div class="masthead-right">
-    <div class="chips">
-      <span class="chip">33 laps</span>
-      <span class="chip accent">Best 34.8 s</span>
-      <span class="chip">Average 36.0 s</span>
-      <span class="chip">Finished ~3rd</span>
-      <span class="chip muted">HERO9 · helmet cam</span>
-    </div>
+  <h1>Penrite endurance<br>Taj's stint</h1>
+  <p class="mast-sub">33 laps · ~20 minutes at race pace · four passes, zero contact · estimated 7th at pit-out, ~3rd at the flag.</p>
+  <div class="board" aria-label="Stint summary">
+    <div class="b"><span class="k">Best lap · L28</span><span class="v hot">34.82</span></div>
+    <div class="b"><span class="k">Median</span><span class="v">36.02</span></div>
+    <div class="b"><span class="k">Laps</span><span class="v">33</span></div>
+    <div class="b"><span class="k">Finish</span><span class="v">~P3</span></div>
+    <div class="b"><span class="k">Fastest filmed · L33</span><span class="v">35.02</span></div>
   </div>
 </header>
 
-<div class="lapstrip-wrap">
-  <div class="lapstrip" id="lapstrip" role="group" aria-label="Lap selector"></div>
-</div>
+<nav class="tabbar" role="tablist" aria-label="Debrief sections">
+  <button class="tabbtn" id="tabbtn-race" role="tab" aria-selected="true" aria-controls="tab-race" type="button"><span class="idx">01</span>The race</button>
+  <button class="tabbtn" id="tabbtn-debrief" role="tab" aria-selected="false" aria-controls="tab-debrief" tabindex="-1" type="button"><span class="idx">02</span>The debrief</button>
+  <button class="tabbtn" id="tabbtn-data" role="tab" aria-selected="false" aria-controls="tab-data" tabindex="-1" type="button"><span class="idx">03</span>The data</button>
+</nav>
 
 <main id="main">
 
-  <!-- ======================================================= HERO -->
-  <section class="panel" id="hero" aria-labelledby="h-hero">
-    <div class="panel-head">
-      <div>
-        <div class="kicker">The stint, frame by frame</div>
-        <h2 id="h-hero">Onboard + telemetry</h2>
-      </div>
-      <div class="spread" style="display:flex;gap:6px;flex-wrap:wrap">
-        <span class="pill" id="heroLap">lap 33</span>
-        <span class="pill ghost" id="heroFile">camera 1409_4</span>
-        <span class="pill ghost" id="heroTime">t 0.0 s</span>
-      </div>
+<!-- ============================================================ THE RACE -->
+<section class="tabpanel" id="tab-race" role="tabpanel" aria-labelledby="tabbtn-race">
+  <div class="tab-head">
+    <div class="kicker">33 laps · 4 passes · 0 contact</div>
+    <h2 class="tab-title">The race</h2>
+  </div>
+
+  <div class="lapstrip-wrap">
+    <div class="lapstrip" id="lapstrip" role="group" aria-label="Lap selector"></div>
+  </div>
+
+  <section class="sheet-section" id="hero" aria-labelledby="h-hero">
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h3 id="h-hero">Onboard + telemetry</h3>
+      <span class="statline spread"><span id="heroLap">lap 33</span><span class="sep">/</span><span id="heroFile">camera 1409_4</span><span class="sep">/</span><span id="heroTime">t 0.0 s</span></span>
     </div>
 
     <div class="hero-grid">
@@ -70,8 +79,8 @@
           <button class="jump" type="button" data-corner="T10">T10</button>
           <button class="jump" type="button" data-corner="T12">T12</button>
           <button class="jump" type="button" data-corner="T14">T14</button>
-          <button class="jump" type="button" id="btnLapStart">⟲ lap start</button>
-          <button class="btn hot" type="button" data-clip="best_filmed_lap">▶ fastest filmed lap (33)</button>
+          <button class="jump" type="button" id="btnLapStart">lap start</button>
+          <button class="btn hot" type="button" data-clip="best_filmed_lap">Fastest filmed lap (33)</button>
         </div>
       </div>
 
@@ -86,56 +95,58 @@
     <p class="caption">Click or drag any trace to seek the video. Speed is measured from engine pitch (within ~2–3 km/h in corners); the faint line is the lap-28 reference. Short yaw spikes are <b>head turns</b>, not slides — the camera moves with Taj's helmet. Corner zones are his numbering (T1 sweeper → T14). Laps marked <b>EST</b> (9/10, 24/25, 29) were re-split or re-solved from the engine audio; the true best is <b>34.82 s on lap 28</b>.</p>
   </section>
 
-  <!-- ======================================================= MAP -->
-  <section class="panel two-col" aria-labelledby="h-map">
-    <div>
-      <div class="panel-head">
-        <div><div class="kicker">Reference geometry</div><h2 id="h-map">Track map</h2></div>
-        <span class="hint" id="mapLap"></span>
-      </div>
-      <canvas id="map" role="img" aria-label="Track map with corner markers and a speed-coloured line for the selected lap"></canvas>
-      <div class="legend"><span>slow</span><span class="bar" aria-hidden="true"></span><span>fast</span><span style="margin-left:auto" id="mapLegend"></span></div>
-      <span class="srclabel">Track map from the sprint race's GPS — this camera had no GPS</span>
-      <p class="caption">The shape and distances come from the same track's sprint-race GPS; this stint's camera never locked. Click the map to seek the selected lap. Markers sit at each corner's apex.</p>
+  <section class="sheet-section" aria-labelledby="h-map">
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h3 id="h-map">Track map</h3>
+      <span class="hint spread" id="mapLap"></span>
     </div>
-    <aside>
-      <div class="panel-head"><h2 style="font-size:14px">Corner card</h2><span class="hint">median, all 33 laps</span></div>
-      <div class="scroll" style="max-height:400px">
-        <table class="facts" id="cornerFacts">
-          <caption class="sr">Corner medians across the 33 timed laps</caption>
-          <thead><tr><th scope="col">Cnr</th><th scope="col">Min</th><th scope="col">Exit</th><th scope="col">Loss</th></tr></thead>
-          <tbody></tbody>
-        </table>
+    <div class="two-col">
+      <div>
+        <canvas id="map" role="img" aria-label="Track map with corner markers and a speed-coloured line for the selected lap"></canvas>
+        <div class="legend"><span>slow</span><span class="bar" aria-hidden="true"></span><span>fast</span></div>
+        <span class="srclabel">Track map from the sprint race's GPS — this camera had no GPS</span>
+        <p class="caption">The shape and distances come from the same track's sprint-race GPS; this stint's camera never locked. Click the map to seek the selected lap. Markers sit at each corner's apex.</p>
       </div>
-      <p class="caption">Median minimum / exit speed (km/h) and median zone loss vs the lap average. Click a row to jump there.</p>
-    </aside>
+      <aside>
+        <div class="sub-head"><h4>Corner card</h4><span class="hint">median, all 33 laps</span></div>
+        <div class="scroll" style="max-height:400px">
+          <table class="facts" id="cornerFacts">
+            <caption class="sr">Corner medians across the 33 timed laps</caption>
+            <thead><tr><th scope="col">Cnr</th><th scope="col">Min</th><th scope="col">Exit</th><th scope="col">Loss</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption">Median minimum / exit speed (km/h) and median zone loss vs the lap average. Click a row to jump there.</p>
+      </aside>
+    </div>
   </section>
 
-  <!-- ======================================================= TIMELINE -->
-  <section class="panel" aria-labelledby="h-tl">
-    <div class="panel-head">
-      <div><div class="kicker">33 laps · 4 passes · 0 contact</div><h2 id="h-tl">Race timeline</h2></div>
+  <section class="sheet-section" aria-labelledby="h-tl">
+    <div class="sec-head">
+      <span class="sec-no">03</span>
+      <h3 id="h-tl">Race timeline</h3>
       <span class="hint spread">click a lap or an event to jump the video</span>
     </div>
     <div class="tl"><div class="tltrack" id="tltrack" role="list" aria-label="Laps 1 to 33 with race events"></div></div>
     <div class="tlleg">
-      <span><i style="background:#57e39b"></i>fast lap</span>
-      <span><i style="background:#ffc857"></i>behind kart #1 / camera blocked</span>
-      <span><i style="background:#ff4d3d"></i>slow / traffic</span>
-      <span><i style="background:#65727e"></i>pit-out</span>
-      <span style="margin-left:auto">estimated: 7th at pit-out → ~3rd at the flag</span>
+      <span><i class="sw-fast"></i>fast lap</span>
+      <span><i class="sw-warn"></i>behind kart #1 / camera blocked</span>
+      <span><i class="sw-slow"></i>slow / traffic</span>
+      <span><i class="sw-pit"></i>pit-out</span>
+      <span class="spread">estimated: 7th at pit-out → ~3rd at the flag</span>
     </div>
     <div class="posrow" id="posRow" aria-label="Estimated position by lap"></div>
 
-    <div class="grid2" style="margin-top:16px">
+    <div class="grid2">
       <div>
-        <h3 style="font-size:12px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Race events</h3>
+        <div class="sub-head"><h4>Race events</h4></div>
         <div class="evlist" id="eventList"></div>
       </div>
       <div>
-        <h3 style="font-size:12px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Where the camera looked away</h3>
+        <div class="sub-head"><h4>Where the camera looked away</h4></div>
         <div class="evlist" id="blockList"></div>
-        <h3 style="font-size:12px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px">Laps that cost the most</h3>
+        <div class="sub-head" style="margin-top:26px"><h4>Laps that cost the most</h4></div>
         <div class="scroll" style="max-height:240px">
           <table class="data" id="mistakeTable">
             <caption class="sr">Laps sorted by time lost</caption>
@@ -146,11 +157,58 @@
       </div>
     </div>
   </section>
+</section>
 
-  <!-- ======================================================= CORNERS -->
-  <section class="panel" aria-labelledby="h-corners">
-    <div class="panel-head">
-      <div><div class="kicker">Where the time goes</div><h2 id="h-corners">Corner analysis</h2></div>
+<!-- ============================================================ THE DEBRIEF -->
+<section class="tabpanel" id="tab-debrief" role="tabpanel" aria-labelledby="tabbtn-debrief" hidden>
+  <div class="tab-head">
+    <div class="kicker">Written by the race coach</div>
+    <h2 class="tab-title">The debrief</h2>
+  </div>
+
+  <section class="sheet-section" aria-labelledby="h-story">
+    <div class="sec-head"><span class="sec-no">01</span><h3 id="h-story">How the race went</h3></div>
+    <div class="story" id="raceStory"></div>
+  </section>
+
+  <section class="sheet-section" aria-labelledby="h-fixes">
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h3 id="h-fixes">Five fixes</h3>
+      <span class="hint spread">ranked by measured time available</span>
+    </div>
+    <div class="fixlist" id="fixCards"></div>
+  </section>
+
+  <section class="sheet-section" aria-labelledby="h-nice">
+    <div class="grid2">
+      <div>
+        <div class="sub-head"><h4 id="h-nice">The bits that went right</h4></div>
+        <ul class="nice" id="niceBits"></ul>
+      </div>
+      <div>
+        <div class="sub-head"><h4>Versus the sprint race</h4></div>
+        <p class="caption prose" id="sprintCompare"></p>
+        <figure class="fig">
+          <img id="cmpFig" alt="Sprint versus endurance comparison chart">
+          <figcaption>compare_sprint.png</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+</section>
+
+<!-- ============================================================ THE DATA -->
+<section class="tabpanel" id="tab-data" role="tabpanel" aria-labelledby="tabbtn-data" hidden>
+  <div class="tab-head">
+    <div class="kicker">Every number, every clip</div>
+    <h2 class="tab-title">The data</h2>
+  </div>
+
+  <section class="sheet-section" aria-labelledby="h-corners">
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h3 id="h-corners">Corner grid</h3>
       <span class="hint spread" id="heatHint">green = best in row</span>
     </div>
     <div class="toolbar" role="group" aria-label="Heat-grid metric">
@@ -158,24 +216,23 @@
       <button class="tgl" type="button" data-metric="t" aria-pressed="true">Zone time</button>
       <button class="tgl" type="button" data-metric="exit" aria-pressed="false">Exit speed</button>
       <button class="tgl" type="button" data-metric="min" aria-pressed="false">Min speed</button>
-      <span class="lbl" style="margin-left:auto">Stint</span>
-      <span class="pill" id="heatSession">33 laps</span>
+      <span class="lbl spread">Stint</span>
+      <span class="hint" id="heatSession">33 laps</span>
     </div>
     <div class="heatwrap" id="heatwrap">
-      <table class="heat" id="heat">
-        <caption class="caption" style="caption-side:bottom;text-align:left;padding:7px 4px 2px">Zone time = core turn-in→turn-out. Click a cell to load that lap at the corner. Speeds inside a corner are reconstructed from engine audio.</caption>
-      </table>
+      <table class="heat" id="heat"></table>
     </div>
-    <p class="caption" id="heatCaption">Zone time = core turn-in to turn-out. Click a cell to load that lap at the corner.</p>
-    <h3 style="font-size:12px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 10px">Consistency — standard deviation of zone loss (s)</h3>
+    <p class="caption" id="heatCaption">Zone time = core turn-in to turn-out. Click a cell to load that lap at the corner. Speeds inside a corner are reconstructed from engine audio.</p>
+
+    <div class="sub-head" style="margin-top:30px"><h4>Consistency — standard deviation of zone loss (s)</h4></div>
     <div class="bars" id="consistencyBars"></div>
     <p class="caption">Longer bar = more lap-to-lap variation at that corner. T8, T10 and T11 are where the biggest swings live; those are also the corners with the most time available.</p>
   </section>
 
-  <!-- ======================================================= DEEP DIVE -->
-  <section class="panel" aria-labelledby="h-deep">
-    <div class="panel-head">
-      <div><div class="kicker">The lap-defining complex</div><h2 id="h-deep">T8 – T9 – T10 – T11 – T12 deep dive</h2></div>
+  <section class="sheet-section" aria-labelledby="h-deep">
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h3 id="h-deep">T8 – T12 deep dive</h3>
       <span class="hint spread">225 – 378 m</span>
     </div>
     <div class="dive-grid">
@@ -194,60 +251,21 @@
         </div>
         <div class="dp">
           <b>What the shape of the trace says.</b>
-          <p>The best lap gives away a little at T8 and takes it back at T10/T11, then carries it out of T12. The median lap pinches T8 and arrives at T10 already fighting the wheel. Compare the two traces below — same speed scale, same distance.</p>
+          <p>The best lap gives away a little at T8 and takes it back at T10/T11, then carries it out of T12. The median lap pinches T8 and arrives at T10 already fighting the wheel. Compare the two traces — same speed scale, same distance.</p>
         </div>
       </div>
       <div>
         <canvas id="diveOverlay" role="img" aria-label="Speed traces for lap 28, lap 1 and lap 3 through T8 to T12"></canvas>
-        <div class="legend"><span style="color:#b18cff">■ lap 28 best</span><span style="color:#5ef2a0">■ lap 1 median</span><span style="color:#ff6b5b">■ lap 3 traffic</span></div>
+        <div class="legend"><span class="lg-best">lap 28 best</span><span class="lg-mid">lap 1 median</span><span class="lg-bad">lap 3 traffic</span></div>
         <span class="srclabel">Speeds reconstructed from engine audio</span>
       </div>
     </div>
-    <div class="cliprow" id="diveClips"></div>
-    <div class="figrow">
-      <figure><img src="../figs/speed_trace_best.png" alt="Speed trace of the best lap"><figcaption>speed_trace_best.png — lap 28</figcaption></figure>
-    </div>
   </section>
 
-  <!-- ======================================================= COACHING -->
-  <section class="panel" aria-labelledby="h-coach">
-    <div class="panel-head">
-      <div><div class="kicker">The debrief</div><h2 id="h-coach">Coaching</h2></div>
-      <span class="hint spread">written by the race coach</span>
-    </div>
-
-    <div class="story" id="raceStory"></div>
-
-    <h3 style="font-size:12px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:20px 0 10px">Top 5 fixes <span class="hint" style="text-transform:none;letter-spacing:0">ranked by measured time available</span></h3>
-    <div class="cards" id="fixCards"></div>
-
-    <div class="twofig" style="margin-top:18px">
-      <div class="subpanel">
-        <h3>The bits that went right</h3>
-        <ul class="nice" id="niceBits"></ul>
-      </div>
-      <div class="subpanel">
-        <h3>Versus the sprint race</h3>
-        <p class="caption" style="margin:0;font-size:12.5px;line-height:1.5" id="sprintCompare"></p>
-        <figure style="margin:12px 0 0;border:1px solid var(--line);border-radius:9px;overflow:hidden">
-          <img id="cmpFig" alt="Sprint versus endurance comparison chart">
-          <figcaption style="font-family:var(--mono);font-size:9px;color:var(--dim);padding:5px 7px;border-top:1px solid #161e25">compare_sprint.png</figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <div class="subpanel" style="margin-top:14px">
-      <h3>The honest caveats</h3>
-      <ul class="caveatlist" id="coachCaveats" style="color:var(--muted);font-size:12.5px;line-height:1.5"></ul>
-    </div>
-
-    <div class="cliprow" id="coachClips"></div>
-  </section>
-
-  <!-- ======================================================= FATIGUE -->
-  <section class="panel" aria-labelledby="h-fat">
-    <div class="panel-head">
-      <div><div class="kicker">33 laps, start to finish</div><h2 id="h-fat">The stint got faster</h2></div>
+  <section class="sheet-section" aria-labelledby="h-fat">
+    <div class="sec-head">
+      <span class="sec-no">03</span>
+      <h3 id="h-fat">The stint got faster</h3>
       <span class="hint spread">lap time vs lap number</span>
     </div>
     <div class="twofig">
@@ -257,31 +275,45 @@
       </div>
       <div>
         <div class="tiles" id="fatigueTiles"></div>
-        <p class="caption" style="margin-top:10px">The trend is real, not fuel: the expected gain from burning fuel is only ~0.005 s per lap, while the measured trend is −0.034 s per lap. The opening 10 clean laps averaged 36.31 s; the last 10 averaged 35.65 s. Lap 28's 34.82 s was audio-timed — the camera was on Taj's chest for laps 27–30, so lap 33 (35.02 s) is the fastest lap with pictures.</p>
+        <p class="caption">The trend is real, not fuel: the expected gain from burning fuel is only ~0.005 s per lap, while the measured trend is −0.034 s per lap. The opening 10 clean laps averaged 36.31 s; the last 10 averaged 35.65 s. Lap 28's 34.82 s was audio-timed — the camera was on Taj's chest for laps 27–30, so lap 33 (35.02 s) is the fastest lap with pictures.</p>
         <div class="bestlap">
-          <button class="btn hot" type="button" data-clip="best_filmed_lap">▶ lap 33 — 35.02 s, fastest filmed</button>
-          <button class="btn" type="button" data-clip="best_lap28">▶ lap 28 — 34.82 s (audio-timed)</button>
-          <button class="btn" type="button" data-clip="battle_kart1_60s">▶ the kart #1 battle</button>
+          <button class="btn hot" type="button" data-clip="best_filmed_lap">Lap 33 — 35.02 s, fastest filmed</button>
+          <button class="btn" type="button" data-clip="best_lap28">Lap 28 — 34.82 s (audio-timed)</button>
+          <button class="btn" type="button" data-clip="battle_kart1_60s">The kart #1 battle</button>
         </div>
       </div>
     </div>
-    <div class="figrow">
-      <figure><img src="../figs/lap_times_fatigue.png" alt="Lap times and fatigue trend across the stint"><figcaption>lap_times_fatigue.png</figcaption></figure>
-      <figure><img src="../figs/speed_all_laps.png" alt="Speed traces for every lap"><figcaption>speed_all_laps.png</figcaption></figure>
-      <figure><img src="../figs/yaw_profile.png" alt="Yaw profile by corner"><figcaption>yaw_profile.png</figcaption></figure>
+  </section>
+
+  <section class="sheet-section" aria-labelledby="h-caveats">
+    <div class="sec-head"><span class="sec-no">04</span><h3 id="h-caveats">The honest caveats</h3></div>
+    <ul class="caveatlist" id="coachCaveats"></ul>
+  </section>
+
+  <section class="sheet-section" aria-labelledby="h-clips">
+    <div class="sec-head">
+      <span class="sec-no">05</span>
+      <h3 id="h-clips">Clip index</h3>
+      <span class="hint spread">11 clips · cut with 3 s lead / 4 s tail</span>
+    </div>
+    <div class="scroll">
+      <table class="data clipindex" id="clipIndex">
+        <caption class="sr">All coaching and race clips</caption>
+        <thead><tr><th scope="col" class="l">Clip</th><th scope="col">Source</th><th scope="col">Length</th><th scope="col" class="l">Note</th><th scope="col"></th></tr></thead>
+        <tbody></tbody>
+      </table>
     </div>
   </section>
+</section>
 
 </main>
 
 <footer>
-  <b>Caveats — in plain English.</b>
-  <ul class="caveatlist" id="footCaveats"></ul>
   <div class="footline">
-    <span class="pill ghost">Map geometry: sprint race GPS, not this camera</span>
-    <span class="pill ghost">Clip cuts: 3 s lead / 4 s tail, stream-copied from the 720p proxies</span>
-    <span class="pill ghost">Video display: orientation metadata only — supplied frames were 180° flipped, pixels untouched</span>
-    <button class="btn" type="button" id="ceremonyBtn">▶ ceremony footage (1412_1)</button>
+    <span>Map geometry: sprint-race GPS, not this camera.</span>
+    <span>Speeds: engine audio. Clip cuts: stream-copied from the 720p proxies.</span>
+    <span>Video display: orientation metadata only — pixels untouched.</span>
+    <button class="btn" type="button" id="ceremonyBtn">Ceremony footage (1412_1)</button>
   </div>
 </footer>
 
@@ -289,7 +321,7 @@
   <div class="modal-inner" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-top">
       <div><div class="t" id="modalTitle">Clip</div><span class="s" id="modalSub"></span></div>
-      <button class="xbtn" type="button" id="modalClose">Close ✕</button>
+      <button class="xbtn" type="button" id="modalClose">Close</button>
     </div>
     <video id="clipVid" controls playsinline preload="metadata" aria-label="Coaching clip"></video>
   </div>
