@@ -35,6 +35,7 @@
   <button class="tabbtn" id="tabbtn-race" role="tab" aria-selected="true" aria-controls="tab-race" type="button"><span class="idx">01</span>The race</button>
   <button class="tabbtn" id="tabbtn-debrief" role="tab" aria-selected="false" aria-controls="tab-debrief" tabindex="-1" type="button"><span class="idx">02</span>The debrief</button>
   <button class="tabbtn" id="tabbtn-data" role="tab" aria-selected="false" aria-controls="tab-data" tabindex="-1" type="button"><span class="idx">03</span>The data</button>
+  <button class="tabbtn" id="tabbtn-reports" role="tab" aria-selected="false" aria-controls="tab-reports" tabindex="-1" type="button"><span class="idx">04</span>The reports</button>
 </nav>
 
 <main id="main">
@@ -313,6 +314,26 @@
   </section>
 </section>
 
+<!-- ============================================================ THE REPORTS -->
+<section class="tabpanel" id="tab-reports" role="tabpanel" aria-labelledby="tabbtn-reports" hidden>
+  <div class="tab-head">
+    <div class="kicker">Plain English + technical · the full written analysis</div>
+    <h2 class="tab-title">The reports</h2>
+  </div>
+
+  <section class="sheet-section" aria-labelledby="h-reports-index">
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h3 id="h-reports-index">Index</h3>
+      <span class="hint spread">read in order · every number traceable</span>
+    </div>
+    <p class="rep-lead">Your camera's GPS was recording for the whole race — <b>34,075 samples, never once locked</b> — so everything below comes from engine audio, the four red-line crossings you measured, and the helmet's yaw sensor. The first report is the plain-English debrief; the next three are the technical working documents, kept as written, including their notes on the earlier 33-lap pass.</p>
+    <ol class="rep-index" id="reportsIndex"></ol>
+  </section>
+
+  <div id="reportsBody"></div>
+</section>
+
 </main>
 
 <footer>
@@ -335,6 +356,7 @@
 </div>
 
 <script src="data.js"></script>
+<script src="reports.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

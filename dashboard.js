@@ -1464,7 +1464,7 @@
   }
 
   /* ---------------------------------------------------------- tabs */
-  var TABS = ["race", "debrief", "data"];
+  var TABS = ["race", "debrief", "data", "reports"];
   function redrawAll() { drawCharts(); drawMap(); drawDive(); drawFatigue(); }
   function showTab(name) {
     if (TABS.indexOf(name) < 0) name = "race";
@@ -1476,6 +1476,8 @@
       btn.setAttribute("aria-selected", on ? "true" : "false");
       btn.tabIndex = on ? 0 : -1;
     });
+    /* the reports are long: render them once, only when the tab first opens */
+    if (name === "reports" && window.__reports) window.__reports.mount();
     try { history.replaceState(null, "", "#" + name); } catch (e) {}
     /* canvases in a just-shown panel need a layout pass before drawing */
     setTimeout(redrawAll, 40);
